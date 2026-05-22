@@ -1,0 +1,576 @@
+<!--
+  File: manager-review.html
+  Purpose: Manager review form for the 2026 Summer Cycle Review. Managers rate their direct
+           reports 1-5 across 4 questions plus a SPOF assessment. Employee self-review
+           responses are pre-loaded from URL parameters passed via the Zap 1 notification
+           email. Submits via Zapier webhook to Google Sheets.
+  Last updated: May 2026
+  Zapier webhook: https://hooks.zapier.com/hooks/catch/25663373/4om0r3a/
+  Writes to: Clearcover Summer Review 2026 Master Tracker > Master Reviews tab
+  URL params accepted: emp, role, dept, mgr, sr1-4, sl1-4, sn1-4
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clearcover — 2026 Manager Review</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0D0A4A;--navy2:#1a1660;--lime:#C8FF00;--lav:#B8B0FF;--lav-light:#EEEDFE;--lav-mid:#7F77DD;
+  --white:#ffffff;--off:#F0F2FF;--border:#E2E0F5;--text:#0D0A4A;--sub:#6B68A0;--muted:#9895C4;
+  --green:#1D9E75;--green-light:#E1F5EE;--amber:#BA7517;--amber-light:#FAEEDA;--red:#A32D2D;
+}
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',sans-serif;background:var(--off);color:var(--text);min-height:100vh}
+
+.hdr{background:var(--navy2);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo-mark{width:32px;height:32px;background:var(--lime);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.logo-mark svg{width:18px;height:18px}
+.logo-text{font-weight:600;font-size:15px;color:#fff;letter-spacing:.02em}
+.logo-text span{color:var(--lime)}
+.hdr-pill{background:rgba(200,255,0,.12);border:1px solid rgba(200,255,0,.3);color:var(--lime);font-size:11px;font-weight:500;padding:4px 12px;border-radius:20px;letter-spacing:.05em;text-transform:uppercase}
+
+.prog{background:#0a0840;padding:12px 2rem;display:flex;align-items:center}
+.ps{display:flex;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.35)}
+.ps.active{color:var(--lime)}.ps.done{color:rgba(255,255,255,.6)}
+.pd{width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0}
+.ps.active .pd{background:var(--lime);border-color:var(--lime);color:var(--navy)}
+.ps.done .pd{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3)}
+.pl{flex:1;height:1px;background:rgba(255,255,255,.12);margin:0 12px;min-width:30px}
+
+.hero{background:var(--navy2);padding:2rem 2rem 2.5rem;position:relative;overflow:hidden}
+.hero::after{content:'MGR';position:absolute;right:1rem;top:50%;transform:translateY(-50%);font-family:'Playfair Display',serif;font-size:100px;font-weight:600;color:rgba(200,255,0,.04);line-height:1;pointer-events:none}
+.hero h1{font-family:'Playfair Display',serif;font-weight:500;font-size:26px;color:#fff;margin-bottom:6px}
+.hero p{font-size:14px;color:rgba(255,255,255,.55);max-width:520px;line-height:1.6}
+.deadline{display:inline-flex;align-items:center;gap:6px;background:rgba(200,255,0,.1);border:1px solid rgba(200,255,0,.25);color:var(--lime);font-size:12px;padding:5px 12px;border-radius:20px;margin-top:1rem}
+
+.page{max-width:800px;margin:0 auto;padding:2rem 1.5rem 4rem}
+
+/* ABOUT */
+.about-step{background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 2px 12px rgba(13,10,74,.04);margin-bottom:2rem}
+.about-hdr{padding:1.5rem;border-bottom:1px solid var(--border)}
+.about-num{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--lav-mid);margin-bottom:4px}
+.about-title{font-family:'Playfair Display',serif;font-size:19px;font-weight:500;margin-bottom:6px}
+.about-sub{font-size:13px;color:var(--sub);line-height:1.6}
+.about-body{padding:1.5rem;display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.full{grid-column:1/-1}
+.field-label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+.req{color:#C0392B}
+.field-input{width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text);background:#fff;outline:none;transition:border-color .2s}
+.field-input:focus{border-color:var(--lav-mid);box-shadow:0 0 0 3px rgba(127,119,221,.1)}
+select.field-input{appearance:none;cursor:pointer}
+.about-err{display:none;margin:0 1.5rem 1rem;padding:.75rem 1rem;background:#FCEBEB;border-radius:8px;font-size:13px;color:var(--red);border-left:3px solid #E24B4A}
+.about-foot{padding:1rem 1.5rem;border-top:1px solid var(--border);display:flex;justify-content:flex-end}
+.btn-cont{background:var(--navy);color:var(--lime);border:none;border-radius:8px;padding:11px 28px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .2s}
+.btn-cont:hover{background:#1a1660;transform:translateY(-1px)}
+
+/* LAYOUT */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2rem}
+@media(max-width:640px){.two-col{grid-template-columns:1fr}}
+
+/* EMPLOYEE CARD */
+.emp-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:1.25rem 1.5rem;display:flex;align-items:center;gap:14px;margin-bottom:2rem;box-shadow:0 2px 12px rgba(13,10,74,.06);grid-column:1/-1}
+.emp-av{width:48px;height:48px;border-radius:50%;background:var(--lav-light);border:2px solid var(--lav);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;color:var(--navy);flex-shrink:0}
+.emp-info{flex:1}
+.emp-name{font-weight:600;font-size:15px;margin-bottom:2px}
+.emp-meta{font-size:13px;color:var(--sub)}
+.emp-meta span{margin:0 5px;opacity:.4}
+.self-pill{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--green);background:var(--green-light);padding:5px 12px;border-radius:20px;font-weight:500;white-space:nowrap}
+
+/* SELF REVIEW PANEL */
+.self-panel{background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 2px 12px rgba(13,10,74,.04)}
+.self-panel-hdr{background:var(--lav-light);padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.self-panel-tag{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--lav-mid)}
+.self-panel-title{font-size:13px;font-weight:500;color:var(--navy)}
+.self-q{padding:1rem 1.25rem;border-bottom:1px solid var(--border)}
+.self-q:last-child{border-bottom:none}
+.self-q-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
+.self-q-rating{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.self-rating-num{font-family:'Playfair Display',serif;font-size:22px;font-weight:600;color:var(--navy)}
+.self-rating-lbl{font-size:13px;font-weight:500;color:var(--navy)}
+.self-rating-bar{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.self-rating-fill{height:100%;background:var(--lav-mid);border-radius:2px}
+.self-notes{font-size:12px;color:var(--sub);line-height:1.6;font-style:italic}
+.self-empty{font-size:12px;color:var(--muted);font-style:italic}
+
+/* Q CARDS */
+.qcard{background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:1.5rem;box-shadow:0 2px 12px rgba(13,10,74,.04);opacity:0;transform:translateY(16px);animation:fadeUp .4s ease forwards}
+.qcard:nth-child(1){animation-delay:.05s}.qcard:nth-child(2){animation-delay:.1s}
+.qcard:nth-child(3){animation-delay:.15s}.qcard:nth-child(4){animation-delay:.2s}
+.qcard:nth-child(5){animation-delay:.25s}
+@keyframes fadeUp{to{opacity:1;transform:translateY(0)}}
+.qcard-hdr{padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.qcard-hdr-left{flex:1}
+.q-num{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--lav-mid);margin-bottom:4px}
+.q-title{font-family:'Playfair Display',serif;font-size:17px;font-weight:500;color:var(--text);line-height:1.3}
+.q-desc{font-size:13px;color:var(--sub);line-height:1.6;margin-top:6px}
+.req-badge{background:#FEF2F2;color:#C0392B;font-size:10px;font-weight:600;padding:3px 8px;border-radius:6px;text-transform:uppercase;letter-spacing:.05em;flex-shrink:0}
+.ai-badge{background:var(--lav-light);color:var(--lav-mid);font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;text-transform:uppercase;letter-spacing:.05em;flex-shrink:0;border:1px solid var(--lav)}
+.qcard-body{padding:1.5rem}
+
+/* COMPARISON STRIP */
+.compare-strip{display:flex;align-items:center;gap:10px;padding:.75rem 1rem;background:var(--lav-light);border-radius:10px;border:1px solid var(--lav);margin-bottom:1.25rem;font-size:13px}
+.compare-lbl{color:var(--sub);font-size:12px;white-space:nowrap}
+.compare-val{font-weight:600;color:var(--navy)}
+.compare-arrow{color:var(--muted);font-size:16px}
+
+/* SCALE */
+.scale-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:1.25rem}
+.scale-btn{padding:10px 6px;border-radius:10px;border:1.5px solid var(--border);text-align:center;cursor:pointer;transition:all .18s;background:#fff}
+.scale-btn:hover{border-color:var(--lav-mid);background:var(--lav-light)}
+.scale-btn.sel{border-color:var(--navy);background:var(--navy)}
+.scale-num{font-size:20px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px;line-height:1}
+.scale-btn.sel .scale-num{color:var(--lime)}
+.scale-lbl{font-size:10px;color:var(--muted);line-height:1.3;display:block}
+.scale-btn.sel .scale-lbl{color:rgba(255,255,255,.6)}
+.sel-display{display:none;align-items:center;gap:12px;padding:.875rem 1.25rem;background:var(--lav-light);border-radius:10px;border:1px solid var(--lav);margin-bottom:1.25rem}
+.sel-display.show{display:flex}
+.sel-big{font-family:'Playfair Display',serif;font-size:32px;font-weight:600;color:var(--navy);line-height:1;min-width:28px}
+.sel-div{width:1px;height:32px;background:var(--lav)}
+.sel-label{font-size:14px;font-weight:500;color:var(--navy)}
+.sel-desc{font-size:12px;color:var(--sub);margin-top:2px}
+
+/* GAP INDICATOR */
+.gap-indicator{display:none;align-items:center;gap:8px;padding:.6rem 1rem;border-radius:8px;font-size:12px;font-weight:500;margin-bottom:1rem}
+.gap-indicator.show{display:flex}
+.gap-match{background:var(--green-light);color:var(--green)}
+.gap-low{background:var(--amber-light);color:var(--amber)}
+.gap-high{background:#FEF2F2;color:var(--red)}
+
+.elab-label{font-size:12px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;display:block}
+.elab-box{width:100%;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);line-height:1.7;outline:none;resize:vertical;min-height:100px;transition:border-color .2s;background:#fff}
+.elab-box:focus{border-color:var(--lav-mid);box-shadow:0 0 0 3px rgba(127,119,221,.1)}
+.elab-hint{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5}
+
+/* AI PANEL */
+
+
+
+
+
+
+
+50%{opacity:0}}
+
+
+
+
+
+
+
+.submit-footer{background:#fff;border:1px solid var(--border);border-radius:14px;padding:1.5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;box-shadow:0 2px 12px rgba(13,10,74,.06)}
+.submit-note{font-size:12px;color:var(--sub);line-height:1.5;max-width:380px}
+.submit-note strong{color:var(--text)}
+.btn-save{background:transparent;border:1.5px solid var(--border);border-radius:8px;padding:10px 20px;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--sub);cursor:pointer;transition:all .2s;font-weight:500}
+.btn-save:hover{border-color:var(--lav-mid);color:var(--navy)}
+.btn-submit{background:var(--navy);color:var(--lime);border:none;border-radius:8px;padding:11px 28px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:8px}
+.btn-submit:hover{background:#1a1660;transform:translateY(-1px);box-shadow:0 4px 16px rgba(13,10,74,.2)}
+.btn-group{display:flex;gap:10px;align-items:center}
+
+.success-overlay{display:none;position:fixed;inset:0;background:rgba(13,10,74,.85);z-index:999;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.success-overlay.show{display:flex}
+.success-card{background:#fff;border-radius:20px;padding:3rem;text-align:center;max-width:400px;width:90%;animation:popIn .4s cubic-bezier(.175,.885,.32,1.275) forwards}
+@keyframes popIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+.success-icon{width:64px;height:64px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;margin:0 auto 1.5rem}
+.success-card h2{font-family:'Playfair Display',serif;font-size:22px;color:var(--navy);margin-bottom:.75rem}
+.success-card p{font-size:14px;color:var(--sub);line-height:1.6;margin-bottom:1.5rem}
+.success-pill{display:inline-flex;align-items:center;gap:6px;background:var(--green-light);color:var(--green);font-size:12px;font-weight:600;padding:6px 16px;border-radius:20px}
+.toast{position:fixed;bottom:2rem;right:2rem;background:var(--navy);color:#fff;font-size:13px;padding:12px 20px;border-radius:10px;border-left:3px solid var(--lime);box-shadow:0 4px 20px rgba(13,10,74,.3);z-index:200;transform:translateY(80px);opacity:0;transition:all .3s cubic-bezier(.175,.885,.32,1.275)}
+.toast.show{transform:translateY(0);opacity:1}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <a class="logo" href="#">
+    <div class="logo-mark">
+      <svg viewBox="0 0 18 18" fill="none"><path d="M9 2L15.5 5.5V12.5L9 16L2.5 12.5V5.5L9 2Z" fill="#0D0A4A"/><path d="M9 5L13 7.5V12.5L9 15L5 12.5V7.5L9 5Z" fill="#C8FF00"/></svg>
+    </div>
+    <span class="logo-text">Clear<span>cover</span></span>
+  </a>
+  <div class="hdr-pill">Manager Review · Summer 2026</div>
+</header>
+
+<div class="prog" id="progStrip">
+  <div class="ps active" id="prog-1"><div class="pd">1</div><span>Your Info</span></div>
+  <div class="pl"></div>
+  <div class="ps" id="prog-2"><div class="pd">2</div><span>Review</span></div>
+  <div class="pl"></div>
+  <div class="ps" id="prog-3"><div class="pd">3</div><span>Submitted</span></div>
+</div>
+
+<div class="hero">
+  <h1>Manager Review</h1>
+  <p>Review each of your direct reports across four areas. Your employee's self-review responses are shown alongside each question for context.</p>
+  <div class="deadline">Due July 15, 2026</div>
+</div>
+
+<!-- ABOUT STEP -->
+<div class="page" id="aboutStep">
+  <div class="about-step">
+    <div class="about-hdr">
+      <div class="about-num">Step 1 of 2</div>
+      <div class="about-title">Let's get started</div>
+      <div class="about-sub">Enter your info and the employee you're reviewing.</div>
+    </div>
+    <div class="about-body">
+      <div class="full">
+        <label class="field-label">Your name (manager) <span class="req">*</span></label>
+        <input id="iMgrName" class="field-input" type="text" placeholder="e.g. Ashton Temby">
+      </div>
+      <div class="full">
+        <label class="field-label">Employee being reviewed <span class="req">*</span></label>
+        <input id="iEmpName" class="field-input" type="text" placeholder="e.g. Jordan Mitchell">
+      </div>
+      <div>
+        <label class="field-label">Employee's role <span class="req">*</span></label>
+        <input id="iEmpRole" class="field-input" type="text" placeholder="e.g. Senior Claims Adjuster">
+      </div>
+      <div>
+        <label class="field-label">Department <span class="req">*</span></label>
+        <select id="iDept" class="field-input">
+          <option value="">Select department...</option>
+          <option>D100*CX Shared Services</option>
+          <option>D103*Underwriting</option>
+          <option>D105*Customer & Agent Success</option>
+          <option>D110*Claims Leadership</option>
+          <option>D111*Bodily Injury</option>
+          <option>D112*Auto Physical Damage</option>
+          <option>D113*Special Investigator Unit</option>
+          <option>D114*Claims Advocacy</option>
+          <option>D116*PIP</option>
+          <option>D117*Estimating</option>
+          <option>D118*Subrogation</option>
+          <option>D120*Executive</option>
+          <option>D130*FP&A</option>
+          <option>D131*Accounting</option>
+          <option>D141*HR Operations</option>
+          <option>D151*Insurance Product Mgmt</option>
+          <option>D160*Legal</option>
+          <option>D161*Compliance</option>
+          <option>D162*Internal Counsel</option>
+          <option>D190*Data Science</option>
+          <option>D191*Design</option>
+          <option>D192*Product Management</option>
+          <option>D194*Machine Learning</option>
+          <option>D200*Engineering</option>
+          <option>D201*Data Engineering</option>
+          <option>D202*Quality</option>
+          <option>D203*SRE</option>
+          <option>D210*IT</option>
+          <option>D211*Analytics</option>
+          <option>D221*Growth</option>
+        </select>
+      </div>
+    </div>
+    <div class="about-err" id="aboutErr">Please fill in all required fields before continuing.</div>
+    <div class="about-foot">
+      <button class="btn-cont" onclick="goToReview()">
+        Continue to review
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- REVIEW -->
+<div class="page" id="reviewStep" style="display:none">
+  <div class="emp-card">
+    <div class="emp-av" id="empAv">--</div>
+    <div class="emp-info">
+      <div class="emp-name" id="dEmpName">--</div>
+      <div class="emp-meta"><span id="dEmpRole">--</span><span>·</span><span id="dDept">--</span><span>·</span>Reviewing manager: <span id="dMgrName">--</span></div>
+    </div>
+    <div class="self-pill">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Self-review submitted
+    </div>
+  </div>
+
+  <!-- Q1 -->
+  <div class="qcard">
+    <div class="qcard-hdr">
+      <div class="qcard-hdr-left">
+        <div class="q-num">Question 1 of 4</div>
+        <div class="q-title">To what extent did this employee perform with respect to their role?</div>
+        <div class="q-desc">Rate their overall performance in their day-to-day role responsibilities.</div>
+      </div>
+      <div class="req-badge">Required</div>
+    </div>
+    <div class="qcard-body">
+      <div class="self-panel" style="margin-bottom:1.25rem">
+        <div class="self-panel-hdr"><div class="self-panel-tag">Employee</div><div class="self-panel-title">Their self-review response</div></div>
+        <div class="self-q">
+          <div class="self-q-label">Self-rating</div>
+          <div class="self-q-rating">
+            <div class="self-rating-num" id="sr1-num">—</div>
+            <div class="self-rating-bar"><div class="self-rating-fill" id="sr1-bar" style="width:0%"></div></div>
+            <div class="self-rating-lbl" id="sr1-lbl">Not yet submitted</div>
+          </div>
+          <div class="self-notes" id="sr1-notes">No notes provided.</div>
+        </div>
+      </div>
+      <div class="compare-strip" id="cmp1" style="display:none">
+        <span class="compare-lbl">Employee self-rated:</span>
+        <span class="compare-val" id="cmp1-self"></span>
+        <span class="compare-arrow">→</span>
+        <span class="compare-lbl">Your rating:</span>
+        <span class="compare-val" id="cmp1-mgr"></span>
+      </div>
+      <div class="gap-indicator" id="gap1"></div>
+      <div class="scale-grid" id="scale1">
+        <div class="scale-btn" data-q="1" data-v="1" onclick="rate(1,1)"><span class="scale-num">1</span><span class="scale-lbl">Poor Performance</span></div>
+        <div class="scale-btn" data-q="1" data-v="2" onclick="rate(1,2)"><span class="scale-num">2</span><span class="scale-lbl">Improving Performance</span></div>
+        <div class="scale-btn" data-q="1" data-v="3" onclick="rate(1,3)"><span class="scale-num">3</span><span class="scale-lbl">Strong Performance</span></div>
+        <div class="scale-btn" data-q="1" data-v="4" onclick="rate(1,4)"><span class="scale-num">4</span><span class="scale-lbl">Excellent Performance</span></div>
+        <div class="scale-btn" data-q="1" data-v="5" onclick="rate(1,5)"><span class="scale-num">5</span><span class="scale-lbl">Sets a New Standard</span></div>
+      </div>
+      <div class="sel-display" id="sel1"><div class="sel-big" id="sel1-num"></div><div class="sel-div"></div><div><div class="sel-label" id="sel1-lbl"></div><div class="sel-desc" id="sel1-desc"></div></div></div>
+      <label class="elab-label">Manager assessment</label>
+      <textarea class="elab-box" id="elab1" placeholder="Provide your assessment of this employee's role performance. Include specific examples, observations, and context." rows="4"></textarea>
+    </div>
+  </div>
+
+  <!-- Q2 -->
+  <div class="qcard">
+    <div class="qcard-hdr">
+      <div class="qcard-hdr-left">
+        <div class="q-num">Question 2 of 4</div>
+        <div class="q-title">To what extent did this employee perform with respect to their team?</div>
+        <div class="q-desc">Rate their collaboration, communication, and contribution to the team's success.</div>
+      </div>
+      <div class="req-badge">Required</div>
+    </div>
+    <div class="qcard-body">
+      <div class="self-panel" style="margin-bottom:1.25rem">
+        <div class="self-panel-hdr"><div class="self-panel-tag">Employee</div><div class="self-panel-title">Their self-review response</div></div>
+        <div class="self-q">
+          <div class="self-q-label">Self-rating</div>
+          <div class="self-q-rating">
+            <div class="self-rating-num" id="sr2-num">—</div>
+            <div class="self-rating-bar"><div class="self-rating-fill" id="sr2-bar" style="width:0%"></div></div>
+            <div class="self-rating-lbl" id="sr2-lbl">Not yet submitted</div>
+          </div>
+          <div class="self-notes" id="sr2-notes">No notes provided.</div>
+        </div>
+      </div>
+      <div class="compare-strip" id="cmp2" style="display:none">
+        <span class="compare-lbl">Employee self-rated:</span><span class="compare-val" id="cmp2-self"></span>
+        <span class="compare-arrow">→</span><span class="compare-lbl">Your rating:</span><span class="compare-val" id="cmp2-mgr"></span>
+      </div>
+      <div class="gap-indicator" id="gap2"></div>
+      <div class="scale-grid" id="scale2">
+        <div class="scale-btn" data-q="2" data-v="1" onclick="rate(2,1)"><span class="scale-num">1</span><span class="scale-lbl">Poor Performance</span></div>
+        <div class="scale-btn" data-q="2" data-v="2" onclick="rate(2,2)"><span class="scale-num">2</span><span class="scale-lbl">Improving Performance</span></div>
+        <div class="scale-btn" data-q="2" data-v="3" onclick="rate(2,3)"><span class="scale-num">3</span><span class="scale-lbl">Strong Performance</span></div>
+        <div class="scale-btn" data-q="2" data-v="4" onclick="rate(2,4)"><span class="scale-num">4</span><span class="scale-lbl">Excellent Performance</span></div>
+        <div class="scale-btn" data-q="2" data-v="5" onclick="rate(2,5)"><span class="scale-num">5</span><span class="scale-lbl">Sets a New Standard</span></div>
+      </div>
+      <div class="sel-display" id="sel2"><div class="sel-big" id="sel2-num"></div><div class="sel-div"></div><div><div class="sel-label" id="sel2-lbl"></div><div class="sel-desc" id="sel2-desc"></div></div></div>
+      <label class="elab-label">Manager assessment</label>
+      <textarea class="elab-box" id="elab2" placeholder="How would you describe this employee's team contributions, communication, and collaborative approach?" rows="4"></textarea>
+    </div>
+  </div>
+
+  <!-- Q3 -->
+  <div class="qcard">
+    <div class="qcard-hdr">
+      <div class="qcard-hdr-left">
+        <div class="q-num">Question 3 of 4</div>
+        <div class="q-title">To what extent did this employee perform with respect to the Company?</div>
+        <div class="q-desc">Rate their broader impact on Clearcover's mission, values, and strategic goals.</div>
+      </div>
+      <div class="req-badge">Required</div>
+    </div>
+    <div class="qcard-body">
+      <div class="self-panel" style="margin-bottom:1.25rem">
+        <div class="self-panel-hdr"><div class="self-panel-tag">Employee</div><div class="self-panel-title">Their self-review response</div></div>
+        <div class="self-q">
+          <div class="self-q-label">Self-rating</div>
+          <div class="self-q-rating">
+            <div class="self-rating-num" id="sr3-num">—</div>
+            <div class="self-rating-bar"><div class="self-rating-fill" id="sr3-bar" style="width:0%"></div></div>
+            <div class="self-rating-lbl" id="sr3-lbl">Not yet submitted</div>
+          </div>
+          <div class="self-notes" id="sr3-notes">No notes provided.</div>
+        </div>
+      </div>
+      <div class="compare-strip" id="cmp3" style="display:none">
+        <span class="compare-lbl">Employee self-rated:</span><span class="compare-val" id="cmp3-self"></span>
+        <span class="compare-arrow">→</span><span class="compare-lbl">Your rating:</span><span class="compare-val" id="cmp3-mgr"></span>
+      </div>
+      <div class="gap-indicator" id="gap3"></div>
+      <div class="scale-grid" id="scale3">
+        <div class="scale-btn" data-q="3" data-v="1" onclick="rate(3,1)"><span class="scale-num">1</span><span class="scale-lbl">Poor Performance</span></div>
+        <div class="scale-btn" data-q="3" data-v="2" onclick="rate(3,2)"><span class="scale-num">2</span><span class="scale-lbl">Improving Performance</span></div>
+        <div class="scale-btn" data-q="3" data-v="3" onclick="rate(3,3)"><span class="scale-num">3</span><span class="scale-lbl">Strong Performance</span></div>
+        <div class="scale-btn" data-q="3" data-v="4" onclick="rate(3,4)"><span class="scale-num">4</span><span class="scale-lbl">Excellent Performance</span></div>
+        <div class="scale-btn" data-q="3" data-v="5" onclick="rate(3,5)"><span class="scale-num">5</span><span class="scale-lbl">Sets a New Standard</span></div>
+      </div>
+      <div class="sel-display" id="sel3"><div class="sel-big" id="sel3-num"></div><div class="sel-div"></div><div><div class="sel-label" id="sel3-lbl"></div><div class="sel-desc" id="sel3-desc"></div></div></div>
+      <label class="elab-label">Manager assessment</label>
+      <textarea class="elab-box" id="elab3" placeholder="How has this employee contributed to Clearcover's broader goals, culture, or cross-functional work?" rows="4"></textarea>
+    </div>
+  </div>
+
+  <!-- Q4 AI -->
+  <div class="qcard">
+    <div class="qcard-hdr">
+      <div class="qcard-hdr-left">
+        <div class="q-num">Question 4 of 4</div>
+        <div class="q-title">To what extent did this employee embrace and adopt AI in their role?</div>
+        <div class="q-desc">Rate how this employee has integrated AI tools into their work and contributed to Clearcover's AI-by-default culture.</div>
+      </div>
+      <div class="ai-badge">AI Adoption</div>
+    </div>
+    <div class="qcard-body">
+      <div class="self-panel" style="margin-bottom:1.25rem">
+        <div class="self-panel-hdr"><div class="self-panel-tag">Employee</div><div class="self-panel-title">Their self-review response</div></div>
+        <div class="self-q">
+          <div class="self-q-label">Self-rating</div>
+          <div class="self-q-rating">
+            <div class="self-rating-num" id="sr4-num">—</div>
+            <div class="self-rating-bar"><div class="self-rating-fill" id="sr4-bar" style="width:0%"></div></div>
+            <div class="self-rating-lbl" id="sr4-lbl">Not yet submitted</div>
+          </div>
+          <div class="self-notes" id="sr4-notes">No notes provided.</div>
+        </div>
+      </div>
+      <div class="compare-strip" id="cmp4" style="display:none">
+        <span class="compare-lbl">Employee self-rated:</span><span class="compare-val" id="cmp4-self"></span>
+        <span class="compare-arrow">→</span><span class="compare-lbl">Your rating:</span><span class="compare-val" id="cmp4-mgr"></span>
+      </div>
+      <div class="gap-indicator" id="gap4"></div>
+      <div class="scale-grid" id="scale4">
+        <div class="scale-btn" data-q="4" data-v="1" onclick="rate(4,1)"><span class="scale-num">1</span><span class="scale-lbl">Poor Performance</span></div>
+        <div class="scale-btn" data-q="4" data-v="2" onclick="rate(4,2)"><span class="scale-num">2</span><span class="scale-lbl">Improving Performance</span></div>
+        <div class="scale-btn" data-q="4" data-v="3" onclick="rate(4,3)"><span class="scale-num">3</span><span class="scale-lbl">Strong Performance</span></div>
+        <div class="scale-btn" data-q="4" data-v="4" onclick="rate(4,4)"><span class="scale-num">4</span><span class="scale-lbl">Excellent Performance</span></div>
+        <div class="scale-btn" data-q="4" data-v="5" onclick="rate(4,5)"><span class="scale-num">5</span><span class="scale-lbl">Sets a New Standard</span></div>
+      </div>
+      <div class="sel-display" id="sel4"><div class="sel-big" id="sel4-num"></div><div class="sel-div"></div><div><div class="sel-label" id="sel4-lbl"></div><div class="sel-desc" id="sel4-desc"></div></div></div>
+      <label class="elab-label">Manager assessment</label>
+      <textarea class="elab-box" id="elab4" placeholder="What have you observed about this employee's AI adoption? How are they contributing to an AI-by-default culture at Clearcover?" rows="4"></textarea>
+    </div>
+  </div>
+
+  <div class="submit-footer">
+    <div class="submit-note"><strong>Ready to submit?</strong><br>Once submitted this review will be marked complete and the combined document will be generated.</div>
+    <div class="btn-group">
+      <button class="btn-save" onclick="saveDraft()">Save draft</button>
+      <button class="btn-submit" onclick="submitReview()">
+        Submit manager review
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="success-overlay" id="successOverlay">
+  <div class="success-card">
+    <div class="success-icon"><svg width="32" height="32" viewBox="0 0 32 32" fill="none"><path d="M6 16l7 7L26 9" stroke="#C8FF00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <h2>Review submitted!</h2>
+    <p>Your manager review has been saved. The combined review document will be generated automatically.</p>
+    <div class="success-pill"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Submitted successfully</div>
+  </div>
+</div>
+<div class="toast" id="toast">Draft saved</div>
+
+<script>
+const ZAPIER = 'https://hooks.zapier.com/hooks/catch/25663373/u745z8b/';
+
+const RATINGS = {
+  default:{1:{label:'Poor Performance',desc:'Not meeting expectations. Consistently misses on results and expectations of the role. Clear, consistent feedback has been delivered without improvement. An action or performance plan may be needed.'},2:{label:'Improving Performance',desc:'Sometimes not meeting expectations. Working to get there, needs direction and coaching. Willing/able to improve but currently lacks results required for the role.'},3:{label:'Strong Performance',desc:'Consistently meets expectations. Regularly achieves the majority of required results with minimal direction and coaching. Accepts and acts on feedback.'},4:{label:'Excellent Performance',desc:'Always meets and often exceeds expectations. Achieves required results with autonomy and impact to the broader team or organization.'},5:{label:'Sets a New Standard',desc:'Operating at the next level — delivering beyond the goals of the role and setting new standards. Takes on stretch projects, drives process improvements, and influences others.'}},
+  
+};
+
+const ratings = {1:null,2:null,3:null,4:null};
+// Self-review data — in production this would be loaded from Google Sheets via the URL param employee email
+const selfData = {
+  1:{rating:null,label:'',notes:''},2:{rating:null,label:'',notes:''},
+  3:{rating:null,label:'',notes:''},4:{rating:null,label:'',notes:''}
+};
+
+// Load self-review from URL params (e.g. ?emp=jordan@clearcover.com or populated by Zapier)
+function loadSelfReview() {
+  const p = new URLSearchParams(window.location.search);
+  [1,2,3,4].forEach(q => {
+    const r = parseInt(p.get('sr'+q));
+    const n = p.get('sn'+q)||'';
+    const type = q===4?'ai':'default';
+    if(r && RATINGS[type][r]) {
+      selfData[q] = {rating:r, label:RATINGS[type][r].label, notes:n};
+      document.getElementById('sr'+q+'-num').textContent = r;
+      document.getElementById('sr'+q+'-bar').style.width = (r/5*100)+'%';
+      document.getElementById('sr'+q+'-lbl').textContent = RATINGS[type][r].label;
+      document.getElementById('sr'+q+'-notes').textContent = n || 'No elaboration provided.';
+      document.getElementById('sr'+q+'-notes').style.fontStyle = n ? 'normal' : 'italic';
+    }
+  });
+}
+
+function rate(q,v) {
+  ratings[q]=v;
+  const scale=document.getElementById('scale'+q);
+  scale.querySelectorAll('.scale-btn').forEach(b=>b.classList.remove('sel'));
+  scale.querySelector('[data-v="'+v+'"]').classList.add('sel');
+  const type='default';
+  const info=RATINGS[type][v];
+  const disp=document.getElementById('sel'+q);
+  disp.classList.add('show');
+  document.getElementById('sel'+q+'-num').textContent=v;
+  document.getElementById('sel'+q+'-lbl').textContent=info.label;
+  document.getElementById('sel'+q+'-desc').textContent=info.desc;
+
+  // Update compare strip
+  if(selfData[q].rating) {
+    const cmp=document.getElementById('cmp'+q);
+    cmp.style.display='flex';
+    document.getElementById('cmp'+q+'-self').textContent=selfData[q].rating+' — '+selfData[q].label;
+    document.getElementById('cmp'+q+'-mgr').textContent=v+' — '+info.label;
+
+    // Gap indicator
+    const diff=v-selfData[q].rating;
+    const gap=document.getElementById('gap'+q);
+    gap.classList.add('show');
+    gap.className='gap-indicator show';
+    if(Math.abs(diff)===0){gap.classList.add('gap-match');gap.textContent='✓ Ratings align with employee self-assessment';}
+    else if(Math.abs(diff)===1){gap.classList.add('gap-low');gap.textContent=(diff>0?'↑ You rated 1 point higher':'↓ You rated 1 point lower')+' than the employee — minor gap';}
+    else{gap.classList.add('gap-high');gap.textContent='⚠ '+Math.abs(diff)+'-point gap from employee self-rating — flag for calibration';}
+  }
+}
+
+function goToReview() {
+  const m=document.getElementById('iMgrName').value.trim();
+  const e=document.getElementById('iEmpName').value.trim();
+  const r=document.getElementById('iEmpRole').value.trim();
+  const d=document.getElementById('iDept').value;
+  if(!m||!e||!r||!d){document.getElementById('aboutErr').style.display='block';return;}
+  document.getElementById('aboutErr').style.display='none';
+  document.getElementById('dMgrName').textContent=m;
+  document.getElementById('dEmpName').textContent=e;
+  document.getElementById('dEmpRole').textContent=r;
+  document.getElementById('dDept').textContent=d;
+  const init=e.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase();
+  document.getElementById('empAv').textContent=init;
+  document.getElementById('aboutStep').style.display='none';
+  document.getElementById('reviewStep').style.display='block';
+  const p1=document.getElementById('prog-1');
+  p1.classList.remove('active');p1.classList.add('done');p1.querySelector('.pd').textContent='✓';
+  document.getElementById('prog-2').classList.add('active');
+  loadSelfReview();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+
+
+
+
+function saveDraft(){const t=document.getElementById('toast');t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+</script>
+</body>
+</html>

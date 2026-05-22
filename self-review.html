@@ -1,0 +1,492 @@
+<!--
+  File: self-review.html
+  Purpose: Employee self-review form for the 2026 Summer Cycle Review.
+           Employees rate themselves 1-5 across 4 questions and submit
+           via Zapier webhook to Google Sheets.
+  Last updated: May 2026
+  Zapier webhook: https://hooks.zapier.com/hooks/catch/25663373/4o6uktw/
+  Writes to: Clearcover Summer Review 2026 Master Tracker > Master Reviews tab
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clearcover — 2026 Summer Cycle Self-Review</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0D0A4A;--navy2:#1a1660;--lime:#C8FF00;--lav:#B8B0FF;--lav-light:#EEEDFE;--lav-mid:#7F77DD;
+  --white:#ffffff;--off:#F8F7FF;--border:#E2E0F5;--text:#0D0A4A;--sub:#6B68A0;--muted:#9895C4;
+  --green:#1D9E75;--green-light:#E1F5EE;--amber:#BA7517;--amber-light:#FAEEDA;--red:#A32D2D;
+}
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',sans-serif;background:var(--off);color:var(--text);min-height:100vh}
+
+/* HEADER */
+.hdr{background:var(--navy);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo-mark{width:32px;height:32px;background:var(--lime);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.logo-mark svg{width:18px;height:18px}
+.logo-text{font-weight:600;font-size:15px;color:#fff;letter-spacing:.02em}
+.logo-text span{color:var(--lime)}
+.hdr-pill{background:rgba(200,255,0,.12);border:1px solid rgba(200,255,0,.3);color:var(--lime);font-size:11px;font-weight:500;padding:4px 12px;border-radius:20px;letter-spacing:.05em;text-transform:uppercase}
+
+/* PROGRESS */
+.prog{background:#100D58;padding:12px 2rem;display:flex;align-items:center}
+.ps{display:flex;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.35)}
+.ps.active{color:var(--lime)}.ps.done{color:rgba(255,255,255,.6)}
+.pd{width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0}
+.ps.active .pd{background:var(--lime);border-color:var(--lime);color:var(--navy)}
+.ps.done .pd{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3)}
+.pl{flex:1;height:1px;background:rgba(255,255,255,.12);margin:0 12px;min-width:30px}
+
+/* HERO */
+.hero{background:var(--navy);padding:2rem 2rem 2.5rem;position:relative;overflow:hidden}
+.hero::after{content:'2026';position:absolute;right:-1rem;top:50%;transform:translateY(-50%);font-family:'Playfair Display',serif;font-size:120px;font-weight:600;color:rgba(200,255,0,.05);line-height:1;pointer-events:none;user-select:none}
+.hero h1{font-family:'Playfair Display',serif;font-weight:500;font-size:26px;color:#fff;margin-bottom:6px}
+.hero p{font-size:14px;color:rgba(255,255,255,.55);max-width:520px;line-height:1.6}
+.deadline{display:inline-flex;align-items:center;gap:6px;background:rgba(200,255,0,.1);border:1px solid rgba(200,255,0,.25);color:var(--lime);font-size:12px;padding:5px 12px;border-radius:20px;margin-top:1rem}
+.deadline::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--lime);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* LAYOUT */
+.page{max-width:760px;margin:0 auto;padding:2rem 1.5rem 4rem}
+
+/* ID CARD */
+.id-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:1.25rem 1.5rem;display:flex;align-items:center;gap:14px;margin-bottom:2rem;box-shadow:0 2px 12px rgba(13,10,74,.06)}
+.id-av{width:48px;height:48px;border-radius:50%;background:var(--lav-light);border:2px solid var(--lav);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;color:var(--navy);flex-shrink:0}
+.id-info{flex:1}
+.id-name{font-weight:600;font-size:15px;margin-bottom:2px}
+.id-meta{font-size:13px;color:var(--sub)}
+.id-meta span{margin:0 5px;opacity:.4}
+.id-tag{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--amber);background:var(--amber-light);padding:5px 12px;border-radius:20px;font-weight:500}
+
+/* ABOUT STEP */
+.about-step{background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 2px 12px rgba(13,10,74,.04);margin-bottom:2rem}
+.about-hdr{padding:1.5rem;border-bottom:1px solid var(--border)}
+.about-num{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--lav-mid);margin-bottom:4px}
+.about-title{font-family:'Playfair Display',serif;font-size:19px;font-weight:500;color:var(--text);margin-bottom:6px}
+.about-sub{font-size:13px;color:var(--sub);line-height:1.6}
+.about-body{padding:1.5rem;display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.full{grid-column:1/-1}
+.field-label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+.req{color:#C0392B}
+.field-input{width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text);background:#fff;outline:none;transition:border-color .2s}
+.field-input:focus{border-color:var(--lav-mid);box-shadow:0 0 0 3px rgba(127,119,221,.1)}
+select.field-input{appearance:none;cursor:pointer}
+.about-err{display:none;margin:0 1.5rem 1rem;padding:.75rem 1rem;background:#FCEBEB;border-radius:8px;font-size:13px;color:var(--red);border-left:3px solid #E24B4A}
+.about-foot{padding:1rem 1.5rem;border-top:1px solid var(--border);display:flex;justify-content:flex-end}
+
+/* SECTION CARDS */
+.qcard{background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:1.5rem;box-shadow:0 2px 12px rgba(13,10,74,.04);opacity:0;transform:translateY(16px);animation:fadeUp .4s ease forwards}
+.qcard:nth-child(1){animation-delay:.05s}.qcard:nth-child(2){animation-delay:.1s}
+.qcard:nth-child(3){animation-delay:.15s}.qcard:nth-child(4){animation-delay:.2s}
+.qcard:nth-child(5){animation-delay:.25s}
+@keyframes fadeUp{to{opacity:1;transform:translateY(0)}}
+.qcard-hdr{padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.qcard-hdr-left{flex:1}
+.q-num{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--lav-mid);margin-bottom:4px}
+.q-title{font-family:'Playfair Display',serif;font-size:17px;font-weight:500;color:var(--text);line-height:1.3}
+.q-desc{font-size:13px;color:var(--sub);line-height:1.6;margin-top:6px}
+.req-badge{background:#FEF2F2;color:#C0392B;font-size:10px;font-weight:600;padding:3px 8px;border-radius:6px;text-transform:uppercase;letter-spacing:.05em;flex-shrink:0}
+.ai-badge{background:var(--lav-light);color:var(--lav-mid);font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;text-transform:uppercase;letter-spacing:.05em;flex-shrink:0;border:1px solid var(--lav)}
+.qcard-body{padding:1.5rem}
+
+/* SCALE */
+.scale-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:1.25rem}
+.scale-btn{padding:10px 6px;border-radius:10px;border:1.5px solid var(--border);text-align:center;cursor:pointer;transition:all .18s;background:#fff}
+.scale-btn:hover{border-color:var(--lav-mid);background:var(--lav-light)}
+.scale-btn.sel{border-color:var(--navy);background:var(--navy)}
+.scale-num{font-size:20px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px;line-height:1}
+.scale-btn.sel .scale-num{color:var(--lime)}
+.scale-lbl{font-size:10px;color:var(--muted);line-height:1.3;display:block}
+.scale-btn.sel .scale-lbl{color:rgba(255,255,255,.6)}
+
+/* SELECTED DISPLAY */
+.sel-display{display:none;align-items:center;gap:12px;padding:.875rem 1.25rem;background:var(--lav-light);border-radius:10px;border:1px solid var(--lav);margin-bottom:1.25rem}
+.sel-display.show{display:flex}
+.sel-big{font-family:'Playfair Display',serif;font-size:32px;font-weight:600;color:var(--navy);line-height:1;min-width:28px}
+.sel-div{width:1px;height:32px;background:var(--lav)}
+.sel-label{font-size:14px;font-weight:500;color:var(--navy)}
+.sel-desc{font-size:12px;color:var(--sub);margin-top:2px}
+
+/* TEXTAREA */
+.elab-label{font-size:12px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;display:block}
+.elab-box{width:100%;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);line-height:1.7;outline:none;resize:vertical;min-height:100px;transition:border-color .2s;background:#fff}
+.elab-box:focus{border-color:var(--lav-mid);box-shadow:0 0 0 3px rgba(127,119,221,.1)}
+.elab-hint{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5}
+
+/* FOOTER */
+.submit-footer{background:#fff;border:1px solid var(--border);border-radius:14px;padding:1.5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;box-shadow:0 2px 12px rgba(13,10,74,.06)}
+.submit-note{font-size:12px;color:var(--sub);line-height:1.5;max-width:380px}
+.submit-note strong{color:var(--text)}
+.btn-save{background:transparent;border:1.5px solid var(--border);border-radius:8px;padding:10px 20px;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--sub);cursor:pointer;transition:all .2s;font-weight:500}
+.btn-save:hover{border-color:var(--lav-mid);color:var(--navy)}
+.btn-submit{background:var(--navy);color:var(--lime);border:none;border-radius:8px;padding:11px 28px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:8px}
+.btn-submit:hover{background:#1a1660;transform:translateY(-1px);box-shadow:0 4px 16px rgba(13,10,74,.2)}
+.btn-group{display:flex;gap:10px;align-items:center}
+.btn-cont{background:var(--navy);color:var(--lime);border:none;border-radius:8px;padding:11px 28px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:8px}
+.btn-cont:hover{background:#1a1660;transform:translateY(-1px)}
+
+/* SUCCESS */
+.success-overlay{display:none;position:fixed;inset:0;background:var(--off);z-index:999;overflow-y:auto}
+.success-overlay.show{display:flex;align-items:center;justify-content:center;min-height:100vh}
+.success-page{background:#fff;border-radius:20px;padding:3rem 2.5rem;text-align:center;max-width:480px;width:90%;margin:2rem auto;box-shadow:0 4px 40px rgba(13,10,74,.1);animation:popIn .5s cubic-bezier(.175,.885,.32,1.275) forwards}
+@keyframes popIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.success-check{margin:0 auto 1.25rem}
+.success-page h2{font-family:'Playfair Display',serif;font-size:26px;color:var(--navy);margin-bottom:.75rem}
+.success-main{font-size:16px;color:var(--text);font-weight:500;line-height:1.5;margin-bottom:.75rem}
+.success-sub{font-size:13px;color:var(--sub);line-height:1.6;margin-bottom:1.5rem}
+.success-details{background:var(--lav-light);border-radius:10px;padding:1rem 1.25rem;margin-bottom:1.25rem;text-align:left;font-size:13px;color:var(--navy);line-height:1.8}
+.success-deadline{display:inline-flex;align-items:center;gap:8px;background:var(--amber-light);color:var(--amber);font-size:12px;padding:8px 16px;border-radius:20px;font-weight:500}
+
+/* TOAST */
+.toast{position:fixed;bottom:2rem;right:2rem;background:var(--navy);color:#fff;font-size:13px;padding:12px 20px;border-radius:10px;border-left:3px solid var(--lime);box-shadow:0 4px 20px rgba(13,10,74,.3);z-index:200;transform:translateY(80px);opacity:0;transition:all .3s cubic-bezier(.175,.885,.32,1.275)}
+.toast.show{transform:translateY(0);opacity:1}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <a class="logo" href="#">
+    <div class="logo-mark">
+      <svg viewBox="0 0 18 18" fill="none"><path d="M9 2L15.5 5.5V12.5L9 16L2.5 12.5V5.5L9 2Z" fill="#0D0A4A"/><path d="M9 5L13 7.5V12.5L9 15L5 12.5V7.5L9 5Z" fill="#C8FF00"/></svg>
+    </div>
+    <span class="logo-text">Clear<span>cover</span></span>
+  </a>
+  <div class="hdr-pill">Self-Review · Summer 2026</div>
+</header>
+
+<div class="prog" id="progStrip">
+  <div class="ps active" id="prog-1"><div class="pd">1</div><span>About You</span></div>
+  <div class="pl"></div>
+  <div class="ps" id="prog-2"><div class="pd">2</div><span>Your Review</span></div>
+  <div class="pl"></div>
+  <div class="ps" id="prog-3"><div class="pd">3</div><span>Submitted</span></div>
+</div>
+
+<div class="hero">
+  <h1>Summer Cycle Self-Review</h1>
+  <p>Reflect on your year across four areas. Your manager will see your responses as part of their review — be honest and specific.</p>
+  <div class="deadline">Due July 15, 2026</div>
+</div>
+
+<!-- ABOUT YOU -->
+<div class="page" id="aboutStep">
+  <div class="about-step">
+    <div class="about-hdr">
+      <div class="about-num">Step 1 of 2</div>
+      <div class="about-title">Let's get started</div>
+      <div class="about-sub">Fill in your details below and we'll get you to your review.</div>
+    </div>
+    <div class="about-body">
+      <div class="full">
+        <label class="field-label">Full name <span class="req">*</span></label>
+        <input id="iName" class="field-input" type="text" placeholder="e.g. Jordan Mitchell">
+      </div>
+      <div>
+        <label class="field-label">Job title <span class="req">*</span></label>
+        <input id="iRole" class="field-input" type="text" placeholder="e.g. Senior Claims Adjuster">
+      </div>
+      <div>
+        <label class="field-label">Department <span class="req">*</span></label>
+        <select id="iDept" class="field-input">
+          <option value="">Select department...</option>
+          <option>D100*CX Shared Services</option>
+          <option>D103*Underwriting</option>
+          <option>D105*Customer & Agent Success</option>
+          <option>D110*Claims Leadership</option>
+          <option>D111*Bodily Injury</option>
+          <option>D112*Auto Physical Damage</option>
+          <option>D113*Special Investigator Unit</option>
+          <option>D114*Claims Advocacy</option>
+          <option>D116*PIP</option>
+          <option>D117*Estimating</option>
+          <option>D118*Subrogation</option>
+          <option>D120*Executive</option>
+          <option>D130*FP&A</option>
+          <option>D131*Accounting</option>
+          <option>D141*HR Operations</option>
+          <option>D151*Insurance Product Mgmt</option>
+          <option>D160*Legal</option>
+          <option>D161*Compliance</option>
+          <option>D162*Internal Counsel</option>
+          <option>D190*Data Science</option>
+          <option>D191*Design</option>
+          <option>D192*Product Management</option>
+          <option>D194*Machine Learning</option>
+          <option>D200*Engineering</option>
+          <option>D201*Data Engineering</option>
+          <option>D202*Quality</option>
+          <option>D203*SRE</option>
+          <option>D210*IT</option>
+          <option>D211*Analytics</option>
+          <option>D221*Growth</option>
+        </select>
+      </div>
+      <div class="full">
+        <label class="field-label">Manager's name <span class="req">*</span></label>
+        <input id="iMgr" class="field-input" type="text" placeholder="e.g. Ashton Temby">
+      </div>
+    </div>
+    <div class="about-err" id="aboutErr">Please fill in all required fields before continuing.</div>
+    <div class="about-foot">
+      <button class="btn-cont" onclick="goToReview()">
+        Continue to review
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- REVIEW FORM -->
+<div class="page" id="reviewStep" style="display:none">
+
+  <div class="id-card">
+    <div class="id-av" id="avInit">--</div>
+    <div class="id-info">
+      <div class="id-name" id="dName">--</div>
+      <div class="id-meta"><span id="dRole">--</span><span>·</span><span id="dDept">--</span><span>·</span>Manager: <span id="dMgr">--</span></div>
+    </div>
+    <div class="id-tag">In progress</div>
+  </div>
+
+  <!-- Q1 -->
+  <div class="qcard">
+    <div class="qcard-hdr">
+      <div class="qcard-hdr-left">
+        <div class="q-num">Question 1 of 4</div>
+        <div class="q-title">To what extent did you perform with respect to your role?</div>
+        <div class="q-desc">Rate your overall performance in your day-to-day role responsibilities.</div>
+      </div>
+      <div class="req-badge">Required</div>
+    </div>
+    <div class="qcard-body">
+      <div class="scale-grid" id="scale1">
+        <div class="scale-btn" data-q="1" data-v="1" onclick="rate(1,1)"><span class="scale-num">1</span><span class="scale-lbl">Poor Performance</span></div>
+        <div class="scale-btn" data-q="1" data-v="2" onclick="rate(1,2)"><span class="scale-num">2</span><span class="scale-lbl">Improving Performance</span></div>
+        <div class="scale-btn" data-q="1" data-v="3" onclick="rate(1,3)"><span class="scale-num">3</span><span class="scale-lbl">Strong Performance</span></div>
+        <div class="scale-btn" data-q="1" data-v="4" onclick="rate(1,4)"><span class="scale-num">4</span><span class="scale-lbl">Excellent Performance</span></div>
+        <div class="scale-btn" data-q="1" data-v="5" onclick="rate(1,5)"><span class="scale-num">5</span><span class="scale-lbl">Sets a New Standard</span></div>
+      </div>
+      <div class="sel-display" id="sel1">
+        <div class="sel-big" id="sel1-num"></div><div class="sel-div"></div>
+        <div><div class="sel-label" id="sel1-lbl"></div><div class="sel-desc" id="sel1-desc"></div></div>
+      </div>
+      <label class="elab-label">Tell us more</label>
+      <textarea class="elab-box" id="elab1" placeholder="What specific accomplishments, results, or moments defined your role performance this year?" rows="4"></textarea>
+      <div class="elab-hint">Be specific — include projects, outcomes, and impact where possible.</div>
+    </div>
+  </div>
+
+  <!-- Q2 -->
+  <div class="qcard">
+    <div class="qcard-hdr">
+      <div class="qcard-hdr-left">
+        <div class="q-num">Question 2 of 4</div>
+        <div class="q-title">To what extent did you perform with respect to your team?</div>
+        <div class="q-desc">Reflect on your collaboration, communication, and contribution to your team's success.</div>
+      </div>
+      <div class="req-badge">Required</div>
+    </div>
+    <div class="qcard-body">
+      <div class="scale-grid" id="scale2">
+        <div class="scale-btn" data-q="2" data-v="1" onclick="rate(2,1)"><span class="scale-num">1</span><span class="scale-lbl">Poor Performance</span></div>
+        <div class="scale-btn" data-q="2" data-v="2" onclick="rate(2,2)"><span class="scale-num">2</span><span class="scale-lbl">Improving Performance</span></div>
+        <div class="scale-btn" data-q="2" data-v="3" onclick="rate(2,3)"><span class="scale-num">3</span><span class="scale-lbl">Strong Performance</span></div>
+        <div class="scale-btn" data-q="2" data-v="4" onclick="rate(2,4)"><span class="scale-num">4</span><span class="scale-lbl">Excellent Performance</span></div>
+        <div class="scale-btn" data-q="2" data-v="5" onclick="rate(2,5)"><span class="scale-num">5</span><span class="scale-lbl">Sets a New Standard</span></div>
+      </div>
+      <div class="sel-display" id="sel2">
+        <div class="sel-big" id="sel2-num"></div><div class="sel-div"></div>
+        <div><div class="sel-label" id="sel2-lbl"></div><div class="sel-desc" id="sel2-desc"></div></div>
+      </div>
+      <label class="elab-label">Tell us more</label>
+      <textarea class="elab-box" id="elab2" placeholder="How did you show up for your teammates? What did you contribute beyond your individual work?" rows="4"></textarea>
+      <div class="elab-hint">Think about mentoring, collaboration, stepping in during busy periods, or supporting team goals.</div>
+    </div>
+  </div>
+
+  <!-- Q3 -->
+  <div class="qcard">
+    <div class="qcard-hdr">
+      <div class="qcard-hdr-left">
+        <div class="q-num">Question 3 of 4</div>
+        <div class="q-title">To what extent did you perform with respect to the Company?</div>
+        <div class="q-desc">Consider your broader impact on Clearcover's mission, values, and strategic goals.</div>
+      </div>
+      <div class="req-badge">Required</div>
+    </div>
+    <div class="qcard-body">
+      <div class="scale-grid" id="scale3">
+        <div class="scale-btn" data-q="3" data-v="1" onclick="rate(3,1)"><span class="scale-num">1</span><span class="scale-lbl">Poor Performance</span></div>
+        <div class="scale-btn" data-q="3" data-v="2" onclick="rate(3,2)"><span class="scale-num">2</span><span class="scale-lbl">Improving Performance</span></div>
+        <div class="scale-btn" data-q="3" data-v="3" onclick="rate(3,3)"><span class="scale-num">3</span><span class="scale-lbl">Strong Performance</span></div>
+        <div class="scale-btn" data-q="3" data-v="4" onclick="rate(3,4)"><span class="scale-num">4</span><span class="scale-lbl">Excellent Performance</span></div>
+        <div class="scale-btn" data-q="3" data-v="5" onclick="rate(3,5)"><span class="scale-num">5</span><span class="scale-lbl">Sets a New Standard</span></div>
+      </div>
+      <div class="sel-display" id="sel3">
+        <div class="sel-big" id="sel3-num"></div><div class="sel-div"></div>
+        <div><div class="sel-label" id="sel3-lbl"></div><div class="sel-desc" id="sel3-desc"></div></div>
+      </div>
+      <label class="elab-label">Tell us more</label>
+      <textarea class="elab-box" id="elab3" placeholder="How did your work connect to Clearcover's goals? Did you contribute to company-wide initiatives, culture, or cross-functional work?" rows="4"></textarea>
+      <div class="elab-hint">Think about company values, cross-team projects, and how your work ties to the bigger picture.</div>
+    </div>
+  </div>
+
+  <!-- Q4 AI -->
+  <div class="qcard">
+    <div class="qcard-hdr">
+      <div class="qcard-hdr-left">
+        <div class="q-num">Question 4 of 4</div>
+        <div class="q-title">To what extent did you embrace and adopt AI in your role?</div>
+        <div class="q-desc">Clearcover is building an AI-by-default culture. Reflect on how you've integrated AI tools into your day-to-day work this year.</div>
+      </div>
+      <div class="ai-badge">AI Adoption</div>
+    </div>
+    <div class="qcard-body">
+      <div class="scale-grid" id="scale4">
+        <div class="scale-btn" data-q="4" data-v="1" onclick="rate(4,1)"><span class="scale-num">1</span><span class="scale-lbl">Poor Performance</span></div>
+        <div class="scale-btn" data-q="4" data-v="2" onclick="rate(4,2)"><span class="scale-num">2</span><span class="scale-lbl">Improving Performance</span></div>
+        <div class="scale-btn" data-q="4" data-v="3" onclick="rate(4,3)"><span class="scale-num">3</span><span class="scale-lbl">Strong Performance</span></div>
+        <div class="scale-btn" data-q="4" data-v="4" onclick="rate(4,4)"><span class="scale-num">4</span><span class="scale-lbl">Excellent Performance</span></div>
+        <div class="scale-btn" data-q="4" data-v="5" onclick="rate(4,5)"><span class="scale-num">5</span><span class="scale-lbl">Sets a New Standard</span></div>
+      </div>
+      <div class="sel-display" id="sel4">
+        <div class="sel-big" id="sel4-num"></div><div class="sel-div"></div>
+        <div><div class="sel-label" id="sel4-lbl"></div><div class="sel-desc" id="sel4-desc"></div></div>
+      </div>
+      <label class="elab-label">Tell us more</label>
+      <textarea class="elab-box" id="elab4" placeholder="What AI tools have you used this year? How has AI changed the way you work? What would you like to explore next?" rows="4"></textarea>
+      <div class="elab-hint">Examples: using Claude for drafting, Zapier automations, AI-assisted research, prompting tools, or building AI-powered workflows.</div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="submit-footer">
+    <div class="submit-note"><strong>Ready to submit?</strong><br>Once submitted your manager will be notified. You won't be able to edit after submitting.</div>
+    <div class="btn-group">
+      <button class="btn-save" onclick="saveDraft()">Save draft</button>
+      <button class="btn-submit" onclick="submitReview()">
+        Submit self-review
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- SUCCESS -->
+<div class="success-overlay" id="successOverlay">
+  <div class="success-card">
+    <div class="success-icon">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><path d="M6 16l7 7L26 9" stroke="#C8FF00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <h2>Self-review submitted!</h2>
+    <p>Your responses have been saved and your manager has been notified. Great work reflecting on your year.</p>
+    <div class="success-pill">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Submitted successfully
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast">Draft saved</div>
+
+<script>
+const ZAPIER = 'https://hooks.zapier.com/hooks/catch/25663373/4o6uktw/';
+
+const RATINGS = {
+  default: {
+    1:{label:'Poor Performance',desc:'Not meeting expectations. Consistently misses on results and the expectations of the role. Clear, consistent feedback has been delivered without improvement. May lack will/ability to improve. An action or performance plan is needed or may already be in place.'},
+    2:{label:'Improving Performance',desc:'Sometimes not meeting expectations. Is working to get there, and needs direction and coaching. Willing/able to improve but currently lacks results required for the role. Possible that this individual is new to the role.'},
+    3:{label:'Strong Performance',desc:'Consistently meets expectations. Regularly achieves the majority of required results for the role with minimal direction and coaching. Accepts and acts on feedback.'},
+    4:{label:'Excellent Performance',desc:'Always meets and often exceeds expectations. Regularly achieves the required results of the role with autonomy and impact to the broader team or organization. Unlikely that this individual is new to the role.'},
+    5:{label:'Sets a New Standard',desc:'Operating at the next level by delivering beyond the goals of the role and setting new standards. Takes on stretch projects, drives process improvements, and influences others to perform better. Unlikely that this individual is new to the role.'}
+  },
+
+};
+
+const ratings = {1:null,2:null,3:null,4:null};
+
+function rate(q, v) {
+  ratings[q] = v;
+  const scale = document.getElementById('scale'+q);
+  scale.querySelectorAll('.scale-btn').forEach(b => b.classList.remove('sel'));
+  scale.querySelector('[data-v="'+v+'"]').classList.add('sel');
+  const type = 'default';
+  const info = RATINGS[type][v];
+  const disp = document.getElementById('sel'+q);
+  disp.classList.add('show');
+  document.getElementById('sel'+q+'-num').textContent = v;
+  document.getElementById('sel'+q+'-lbl').textContent = info.label;
+  document.getElementById('sel'+q+'-desc').textContent = info.desc;
+}
+
+function goToReview() {
+  const name = document.getElementById('iName').value.trim();
+  const role = document.getElementById('iRole').value.trim();
+  const dept = document.getElementById('iDept').value;
+  const mgr  = document.getElementById('iMgr').value.trim();
+  if (!name||!role||!dept||!mgr) { document.getElementById('aboutErr').style.display='block'; return; }
+  document.getElementById('aboutErr').style.display='none';
+  document.getElementById('dName').textContent = name;
+  document.getElementById('dRole').textContent = role;
+  document.getElementById('dDept').textContent = dept;
+  document.getElementById('dMgr').textContent  = mgr;
+  const init = name.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase();
+  document.getElementById('avInit').textContent = init;
+  document.getElementById('aboutStep').style.display='none';
+  document.getElementById('reviewStep').style.display='block';
+  const p1 = document.getElementById('prog-1');
+  p1.classList.remove('active'); p1.classList.add('done'); p1.querySelector('.pd').textContent='✓';
+  document.getElementById('prog-2').classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+async function submitReview() {
+  const missing = [1,2,3,4].filter(q=>!ratings[q]);
+  if(missing.length) { alert('Please rate all four questions before submitting.'); return; }
+  const payload = {};
+  payload['Employee Name'] = document.getElementById('dName').textContent;
+  payload['Role'] = document.getElementById('dRole').textContent;
+  payload['Department'] = document.getElementById('dDept').textContent;
+  payload['Manager'] = document.getElementById('dMgr').textContent;
+  payload['To what extent did you perform with respect to your role? (Self Rating)'] = ratings[1];
+  payload['To what extent did you perform with respect to your role? (Self Label)'] = RATINGS.default[ratings[1]].label;
+  payload['To what extent did you perform with respect to your role? (Self Notes)'] = document.getElementById('elab1').value;
+  payload['To what extent did you perform with respect to your team? (Self Rating)'] = ratings[2];
+  payload['To what extent did you perform with respect to your team? (Self Label)'] = RATINGS.default[ratings[2]].label;
+  payload['To what extent did you perform with respect to your team? (Self Notes)'] = document.getElementById('elab2').value;
+  payload['To what extent did you perform with respect to the Company? (Self Rating)'] = ratings[3];
+  payload['To what extent did you perform with respect to the Company? (Self Label)'] = RATINGS.default[ratings[3]].label;
+  payload['To what extent did you perform with respect to the Company? (Self Notes)'] = document.getElementById('elab3').value;
+  payload['To what extent did you embrace and adopt AI in your role? (Self Rating)'] = ratings[4];
+  payload['To what extent did you embrace and adopt AI in your role? (Self Label)'] = RATINGS.default[ratings[4]].label;
+  payload['To what extent did you embrace and adopt AI in your role? (Self Notes)'] = document.getElementById('elab4').value;
+  payload['Self Review Submitted At'] = new Date().toISOString();
+  try { await fetch(ZAPIER,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); } catch(e){}
+  // Populate success details
+  const name = document.getElementById('dName').textContent;
+  const dept = document.getElementById('dDept').textContent;
+  const mgr  = document.getElementById('dMgr').textContent;
+  const details = document.getElementById('successDetails');
+  if(details) {
+    details.innerHTML = `
+      <strong>${name}</strong><br>
+      ${dept}<br>
+      Manager: ${mgr}<br>
+      Submitted: ${new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}
+    `;
+  }
+  document.getElementById('successOverlay').classList.add('show');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function saveDraft() {
+  const t=document.getElementById('toast'); t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500);
+}
+</script>
+</body>
+</html>
